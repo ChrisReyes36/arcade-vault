@@ -1,6 +1,6 @@
 # SPEC 02 — Home (landing) de Arcade Vault
 
-> **Status:** Aprobado
+> **Status:** Implementado
 > **Depends on:** SPEC 01
 > **Date:** 2026-12-08
 > **Objective:** Implementar en `/` la landing de `references/templates/home-about/home.jsx` y mover la Biblioteca a `/juegos`.
@@ -74,12 +74,12 @@ Antes de escribir código Next.js, leer la guía relevante en `node_modules/next
 1. Crear `app/juegos/page.tsx` que renderiza `<Library />`. Re-apuntar a `/juegos`: "VOLVER AL VAULT" en `app/juegos/[id]/page.tsx` y `components/game-player.tsx`, "VOLVER A LA BIBLIOTECA" en `components/hall-of-fame.tsx` y los dos `router.push("/")` de `components/auth-form.tsx`. `app/page.tsx` sigue mostrando la Biblioteca hasta el paso 7.
 2. Actualizar `components/nav.tsx`: Inicio (`/`, activo solo en `/`), Biblioteca (`/juegos`, activo en `/juegos` y `/juegos/*`) y Salón de la Fama, tanto en escritorio como en el panel móvil. El logo sigue enlazando a `/`.
 3. Agregar a `app/data.ts` los tipos `RecentScore`, `TopPlayer`, `HomeStat` y las constantes `RECENT_SCORES`, `TOP_TODAY`, `HOME_STATS`. Verificar con `npx tsc --noEmit`.
-4. Portar a `app/globals.css` los bloques "HOME PAGE", "ACTIVITY" y "PRICING" de `references/templates/home-about/styles.css`, con sus keyframes (`float`, `bounce`, `tickin`, `pulse-led`). Agregar `.hero-eyebrow .blink` (hoy solo existe `.av-hero .sub .blink`). Agregar un bloque `@media (prefers-reduced-motion: reduce)` que deja `.reveal` visible sin transición y quita la animación de siluetas, flecha de scroll, filas del ticker y botones `pulse` dentro de `.home`.
+4. Portar a `app/globals.css` los bloques "HOME PAGE", "ACTIVITY" y "PRICING" de `references/templates/home-about/styles.css`, con sus keyframes (`float`, `bounce`, `tickin`, `pulse-led`). Agregar `.hero-eyebrow .blink` (hoy solo existe `.av-hero .sub .blink`). `.mini-card` lleva `display: block` porque en el Home es un `<Link>` (un `<a>`, inline por defecto). Agregar un bloque `@media (prefers-reduced-motion: reduce)` que deja `.reveal` visible sin transición y quita la animación de siluetas, flecha de scroll, filas del ticker (con `opacity: 1`, porque su estado base es `opacity: 0`), botones `pulse`, el fade de la raíz `.home` y el cursor `.blink` dentro de `.home`.
 5. Crear `components/home-art.tsx` con `FloatingSilhouettes` (8 SVG) y `FeatureIcon` (GAMEPAD, FREE, TROPHY, ROCKET), copiados del template. Sin estado ni `"use client"`.
 6. Crear `components/reveal-observer.tsx` (client): en `useEffect` observa los `.reveal` con `threshold: 0.12`, les agrega `in`, deja de observarlos y desconecta al desmontar. Renderiza `null`.
 7. Reemplazar `app/page.tsx` por el Home con hero, ventajas, juegos y stats, más `<RevealObserver />`. Enlaces con `<Link>`: "EXPLORAR JUEGOS" y "VER TODOS LOS JUEGOS" → `/juegos`; "CREAR CUENTA" → `/auth`; cada mini tarjeta → `/juegos/<id>`.
 8. Agregar al Home las secciones "ACTIVIDAD EN VIVO", "PRECIOS" y el CTA final. Enlaces: "VER SALÓN →" → `/salon`; "EMPEZAR GRATIS →" → `/auth`; "INSERTAR MONEDA →" → `/juegos`.
-9. Revisar `/` y `/juegos` en 375 px, 768 px y 1280 px con Playwright, guardando screenshots en `.playwright-screenshots/`. Ajustar `app/globals.css` solo si hay desbordes o clases faltantes.
+9. Revisar `/` y `/juegos` en 375 px, 768 px y 1280 px con Playwright, guardando screenshots en `.playwright-screenshots/`. Ajustar `app/globals.css` solo si hay desbordes, solapes o clases faltantes. Ajustes que resultaron necesarios: `.activity-grid` pasa a `minmax(0, 1fr)` en ≤900 px (a 375 px la cabecera de "TOP JUGADORES · HOY" ensanchaba la columna y causaba 12 px de scroll horizontal) y `.hero-scroll` baja de `bottom: -20px` a `bottom: -52px` (el valor del template dejaba "DESLIZA" pisando unos 15 px el botón "EXPLORAR JUEGOS").
 10. Ejecutar `npm run lint` y `npm run build`, y corregir lo que falle.
 
 ---
@@ -102,7 +102,9 @@ Antes de escribir código Next.js, leer la guía relevante en `node_modules/next
 - [ ] El panel móvil muestra Inicio, Biblioteca, Salón de la Fama e Iniciar Sesión.
 - [ ] Al hacer scroll, cada sección `.reveal` pasa a visible al entrar en vista.
 - [ ] Con `prefers-reduced-motion: reduce` emulado, todas las secciones tienen opacidad 1 desde la carga y las siluetas no se mueven.
+- [ ] Con `prefers-reduced-motion: reduce` emulado, ningún elemento dentro de `.home` tiene una animación CSS activa.
 - [ ] A 375 px no hay scroll horizontal en `/`.
+- [ ] A 375 px, 768 px y 1280 px el aviso "DESLIZA" no se solapa con ningún botón del hero.
 - [ ] La consola no muestra errores ni warnings de hidratación en `/` ni en `/juegos`.
 
 ---
@@ -125,6 +127,9 @@ Antes de escribir código Next.js, leer la guía relevante en `node_modules/next
 - **Sí:** `<Link>` de `next/link` en lugar de `onClick` + `navigate`, igual que en SPEC 01.
 - **Sí:** respetar `prefers-reduced-motion`. Pocas líneas de CSS y evita contenido oculto o animado para quien lo desactiva.
 - **Sí:** textos de ventajas, precios y FAQ como literales en el componente. Son contenido de marketing, no datos de dominio.
+- **Sí:** `.activity-grid` con `minmax(0, 1fr)` en ≤900 px. Con `1fr` la columna crece hasta el tamaño mínimo de su contenido (la cabecera de "TOP JUGADORES · HOY" mide 340 px en un espacio de 296) y produce scroll horizontal a 375 px. Con `minmax(0, 1fr)` el título se recorta con puntos suspensivos, que es lo que el CSS del template ya prevé.
+- **Sí:** `.hero-scroll` en `bottom: -52px` en lugar de los `-20px` del template, que lo dejaban pisando el botón principal. Es un cambio solo de CSS; el JSX queda igual al template. Decidido en la revisión del paso 9.
+- **Sí:** el movimiento reducido también quita el fade de la raíz `.home` y el parpadeo del cursor `_`, para que ningún elemento del Home quede animado. Decidido en la revisión del paso 9.
 
 ---
 
@@ -136,6 +141,8 @@ Antes de escribir código Next.js, leer la guía relevante en `node_modules/next
 | `.pc-stamp` (`right: -18px`) o las siluetas provocan scroll horizontal en móvil | El paso 9 revisa 375 px; si ocurre, contener el desborde en `.pricing-grid` o `.home`. |
 | `cacheComponents: true` altera el render de `/` o `/juegos` | Ninguna de las dos usa datos dinámicos ni `searchParams`; leer la guía antes del paso 1. |
 | Criterios de SPEC 01 que dicen "`/` muestra 8 tarjetas" quedan desactualizados | Esta spec los traslada a `/juegos` (criterio de `/juegos` arriba). |
+| Una columna `1fr` crece hasta el tamaño mínimo de su contenido y genera scroll horizontal (ocurrió en `.activity-grid` a 375 px) | `minmax(0, 1fr)` en la columna única de `.activity-grid`. |
+| El CSS del template trae defectos propios (por ejemplo `.hero-scroll` pisando el botón principal) | El paso 9 mide solapes y desbordes a 375, 768 y 1280 px y corrige solo en CSS. |
 
 ---
 
